@@ -30,6 +30,13 @@
       <scope>provided</scope>
     </dependency>
 
+    <!-- TP 4 : pilote JDBC MySQL (va dans le WAR) -->
+    <dependency>
+      <groupId>com.mysql</groupId>
+      <artifactId>mysql-connector-j</artifactId>
+      <version>9.1.0</version>
+    </dependency>
+
     <!-- JSTL version Jakarta (PAS fournie par Tomcat : elle va dans le WAR) -->
     <dependency>
       <groupId>jakarta.servlet.jsp.jstl</groupId>

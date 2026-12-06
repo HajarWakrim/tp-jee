@@ -16,10 +16,22 @@
     <div class="alerte succes"><c:out value="${sessionScope.flash}"/></div>
     <c:remove var="flash" scope="session"/>
   </c:if>
+  <%-- TP 4 : message d'erreur (stock insuffisant, produit déjà vendu...) --%>
+  <c:if test="${not empty sessionScope.flashErreur}">
+    <div class="alerte erreur"><c:out value="${sessionScope.flashErreur}"/></div>
+    <c:remove var="flashErreur" scope="session"/>
+  </c:if>
 
   <%-- Bonus : recherche par nom --%>
   <form method="get" action="${ctx}/produits" class="recherche">
     <input type="text" name="q" value="${fn:escapeXml(param.q)}" placeholder="Rechercher par nom…">
+    <%-- TP 4 : tri --%>
+    <select name="tri" style="padding:10px; border-radius:8px; border:1px solid #d1d5db;">
+      <option value="nom" ${param.tri == 'nom' ? 'selected' : ''}>Nom</option>
+      <option value="prix" ${param.tri == 'prix' ? 'selected' : ''}>Prix croissant</option>
+      <option value="prix_desc" ${param.tri == 'prix_desc' ? 'selected' : ''}>Prix décroissant</option>
+      <option value="stock" ${param.tri == 'stock' ? 'selected' : ''}>Stock</option>
+    </select>
     <button type="submit" class="btn secondaire">Rechercher</button>
     <c:if test="${not empty param.q}">
       <a class="lien" href="${ctx}/produits">Effacer</a>
@@ -35,7 +47,7 @@
       <table class="tableau">
         <thead>
           <tr><th>Nom</th><th>Description</th><th class="droite">Prix</th>
-              <th class="droite">Stock</th><th class="droite">Actions</th></tr>
+              <th class="droite">Stock</th><th>Vendre</th><th class="droite">Actions</th></tr>
         </thead>
         <tbody>
         <%-- 3. Une ligne par produit --%>
@@ -47,6 +59,14 @@
               <fmt:formatNumber value="${p.prix}" minFractionDigits="2" maxFractionDigits="2"/> DH
             </td>
             <td class="droite ${p.stock == 0 ? 'rupture' : ''}">${p.stock}</td>
+            <td>
+              <%-- TP 4 : vente (POST /ventes) --%>
+              <form method="post" action="${ctx}/ventes" style="display:flex; gap:6px; align-items:center;">
+                <input type="hidden" name="produitId" value="${p.id}">
+                <input type="number" name="quantite" value="1" min="1" style="width:60px; padding:5px;">
+                <button type="submit" class="btn petit">Vendre</button>
+              </form>
+            </td>
             <td class="droite actions">
               <a class="btn petit secondaire" href="${ctx}/produits?action=edit&amp;id=${p.id}">Éditer</a>
               <form method="post" action="${ctx}/produits?action=delete"

@@ -6,10 +6,11 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import ma.app.model.Produit;
-import ma.app.model.ProduitDAO;
+import ma.eniad.app.dao.ContrainteException;
+import ma.eniad.app.dao.ProduitDao;
 
 @WebServlet("/produits")
 public class ProduitServlet extends HttpServlet {
@@ -17,11 +18,11 @@ public class ProduitServlet extends HttpServlet {
     private static final String VUE_LISTE = "/WEB-INF/views/produits/list.jsp";
     private static final String VUE_FORM = "/WEB-INF/views/produits/form.jsp";
 
-    private ProduitDAO dao;
+    private ProduitDao dao;   // TP 4 : on dépend de l'INTERFACE, plus d'une classe concrète
 
     @Override
     public void init() {
-        dao = (ProduitDAO) getServletContext().getAttribute("produitDAO");
+        dao = (ProduitDao) getServletContext().getAttribute("produitDao");
     }
 
     // ======================= GET =======================
@@ -36,19 +37,17 @@ public class ProduitServlet extends HttpServlet {
             req.getRequestDispatcher(VUE_FORM).forward(req, resp);
 
         } else if ("edit".equals(action)) {
-            Produit p = dao.findById(lireId(req.getParameter("id")));
-            if (p == null) {
+            Optional<Produit> p = chercher(req.getParameter("id"));
+            if (p.isEmpty()) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Produit introuvable");
                 return;
             }
-            req.setAttribute("produit", p);
+            req.setAttribute("produit", p.get());
             req.getRequestDispatcher(VUE_FORM).forward(req, resp);
 
         } else {
-            // Liste (avec recherche facultative : /produits?q=lap)
-            String q = req.getParameter("q");
-            List<Produit> produits = (q == null || q.isBlank()) ? dao.findAll() : dao.findByNom(q);
-            req.setAttribute("produits", produits);
+            // Liste avec recherche (q) et tri (tri) facultatifs
+            req.setAttribute("produits", dao.rechercher(req.getParameter("q"), req.getParameter("tri")));
             req.getRequestDispatcher(VUE_LISTE).forward(req, resp);
         }
     }
@@ -62,10 +61,16 @@ public class ProduitServlet extends HttpServlet {
 
         // ---- Suppression ----
         if ("delete".equals(req.getParameter("action"))) {
-            Produit p = dao.findById(lireId(req.getParameter("id")));
-            if (p != null) {
-                dao.delete(p.getId());
-                session.setAttribute("flash", "Produit « " + p.getNom() + " » supprimé.");
+            Optional<Produit> p = chercher(req.getParameter("id"));
+            if (p.isPresent()) {
+                try {
+                    dao.supprimer(p.get().getId());
+                    session.setAttribute("flash", "Produit « " + p.get().getNom() + " » supprimé.");
+                } catch (ContrainteException e) {
+                    // clé étrangère : le produit apparaît dans la table vente
+                    session.setAttribute("flashErreur", "Impossible de supprimer « " + p.get().getNom()
+                            + " » : ce produit a déjà été vendu.");
+                }
             }
             resp.sendRedirect(req.getContextPath() + "/produits");   // PRG
             return;
@@ -80,14 +85,15 @@ public class ProduitServlet extends HttpServlet {
 
         Long id = null;
         if (idStr != null && !idStr.isBlank()) {
-            id = lireId(idStr);
-            if (id == null || dao.findById(id) == null) {
+            Optional<Produit> existant = chercher(idStr);
+            if (existant.isEmpty()) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Produit introuvable");
                 return;
             }
+            id = existant.get().getId();
         }
 
-        // ---- Validation ----
+        // ---- Validation (identique au TP 3) ----
         Map<String, String> erreurs = new HashMap<>();
 
         if (nom.isEmpty()) {
@@ -128,7 +134,6 @@ public class ProduitServlet extends HttpServlet {
 
         Produit produit = new Produit(id, nom, description, prix, stock);
 
-        // ---- Erreurs : ré-afficher le formulaire (FORWARD) ----
         if (!erreurs.isEmpty()) {
             req.setAttribute("erreurs", erreurs);
             req.setAttribute("produit", produit);
@@ -136,18 +141,23 @@ public class ProduitServlet extends HttpServlet {
             return;
         }
 
-        // ---- Succès : enregistrer, message flash, REDIRECT (pattern PRG) ----
-        dao.save(produit);
-        session.setAttribute("flash", "Produit « " + produit.getNom() + " » enregistré.");
+        // ---- Enregistrement : création ou modification ----
+        if (id == null) {
+            dao.creer(produit);   // l'id généré par MySQL est placé dans produit
+            session.setAttribute("flash", "Produit « " + produit.getNom() + " » ajouté (id " + produit.getId() + ").");
+        } else {
+            dao.modifier(produit);
+            session.setAttribute("flash", "Produit « " + produit.getNom() + " » modifié.");
+        }
         resp.sendRedirect(req.getContextPath() + "/produits");
     }
 
     // ======================= Utilitaires =======================
-    private static Long lireId(String s) {
+    private Optional<Produit> chercher(String idTexte) {
         try {
-            return s == null ? null : Long.valueOf(s.trim());
+            return idTexte == null ? Optional.empty() : dao.trouverParId(Long.parseLong(idTexte.trim()));
         } catch (NumberFormatException e) {
-            return null;
+            return Optional.empty();
         }
     }
 

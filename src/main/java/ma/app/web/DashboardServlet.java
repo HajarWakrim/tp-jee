@@ -4,7 +4,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import ma.app.model.ProduitDAO;
+import ma.eniad.app.dao.ProduitDao;
 
 @WebServlet("/dashboard")
 public class DashboardServlet extends HttpServlet {
@@ -20,8 +20,8 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("user", user);
 
         // (en plus) nombre de produits pour le tableau de bord
-        ProduitDAO dao = (ProduitDAO) getServletContext().getAttribute("produitDAO");
-        req.setAttribute("nbProduits", dao.findAll().size());
+        ProduitDao dao = (ProduitDao) getServletContext().getAttribute("produitDao");
+        req.setAttribute("nbProduits", dao.trouverTous().size());
 
         // 3. forward vers la vue
         req.getRequestDispatcher("/WEB-INF/views/dashboard.jsp").forward(req, resp);

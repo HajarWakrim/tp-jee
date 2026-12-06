@@ -2,3 +2,6 @@ target/
 .classpath
 .project
 .settings/
+
+# TP 4 : paramètres de connexion (mot de passe)
+src/main/resources/db.properties
