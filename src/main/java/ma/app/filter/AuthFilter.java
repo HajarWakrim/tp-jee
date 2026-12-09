@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 
 /** Contrôle d'accès centralisé : seules les personnes connectées passent. */
-@WebFilter(urlPatterns = {"/dashboard", "/produits", "/produits/*", "/ventes"})
+@WebFilter(urlPatterns = {"/dashboard", "/produits", "/produits/*", "/ventes", "/panier"})
 public class AuthFilter implements Filter {
 
     @Override

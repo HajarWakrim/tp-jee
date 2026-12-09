@@ -20,4 +20,7 @@ public interface ProduitDao {
     void modifier(Produit produit);
 
     void supprimer(long id);
+
+    /** TP 5 : diminue le stock ; renvoie false si le stock est insuffisant. */
+    boolean diminuerStock(long id, int quantite);
 }

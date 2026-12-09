@@ -8,7 +8,11 @@
 <div class="carte">
   <div class="entete-liste">
     <h1>Catalogue de produits</h1>
-    <a class="btn" href="${ctx}/produits?action=new">+ Ajouter un produit</a>
+    <div class="boutons">
+      <%-- TP 5 : lien vers le panier --%>
+      <a class="btn secondaire" href="${ctx}/panier">Mon panier</a>
+      <a class="btn" href="${ctx}/produits?action=new">+ Ajouter un produit</a>
+    </div>
   </div>
 
   <%-- 1. Message flash : affiché une seule fois puis retiré de la session --%>
@@ -47,7 +51,7 @@
       <table class="tableau">
         <thead>
           <tr><th>Nom</th><th>Description</th><th class="droite">Prix</th>
-              <th class="droite">Stock</th><th>Vendre</th><th class="droite">Actions</th></tr>
+              <th class="droite">Stock</th><th>Vendre / Panier</th><th class="droite">Actions</th></tr>
         </thead>
         <tbody>
         <%-- 3. Une ligne par produit --%>
@@ -65,6 +69,9 @@
                 <input type="hidden" name="produitId" value="${p.id}">
                 <input type="number" name="quantite" value="1" min="1" style="width:60px; padding:5px;">
                 <button type="submit" class="btn petit">Vendre</button>
+                <%-- TP 5 : même quantité, envoyée au panier --%>
+                <button type="submit" class="btn petit secondaire"
+                        formaction="${ctx}/panier?action=ajouter">Au panier</button>
               </form>
             </td>
             <td class="droite actions">

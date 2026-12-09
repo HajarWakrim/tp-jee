@@ -2,6 +2,9 @@ package ma.eniad.app.dao;
 
 public interface VenteDao {
 
-    /** Diminue le stock et enregistre la vente, dans une seule transaction. */
-    void vendre(long produitId, int quantite);
+    /** Enregistre une vente avec le prix actuel du produit. */
+    void enregistrer(long produitId, int quantite);
+
+    /** Nombre de ventes d'un produit (pour refuser sa suppression). */
+    long compterPourProduit(long produitId);
 }

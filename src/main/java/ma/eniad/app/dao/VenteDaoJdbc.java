@@ -1,69 +1,55 @@
 package ma.eniad.app.dao;
 
-import java.math.BigDecimal;
+import jakarta.annotation.Resource;
+import jakarta.enterprise.context.ApplicationScoped;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import javax.sql.DataSource;
 
-/** Ventes en JDBC : la vente = 2 écritures dans UNE transaction. */
+/**
+ * Ventes en JDBC. TP 5 : plus aucun commit ni rollback ici,
+ * c'est le conteneur EJB qui gère la transaction.
+ */
+@ApplicationScoped
 public class VenteDaoJdbc implements VenteDao {
 
-    // FOR UPDATE verrouille la ligne : deux ventes simultanées ne peuvent pas lire le même stock
-    private static final String SQL_LIRE_PRODUIT =
-            "SELECT nom, prix, stock FROM produit WHERE id = ? FOR UPDATE";
-    private static final String SQL_DIMINUER_STOCK =
-            "UPDATE produit SET stock = stock - ? WHERE id = ?";
-    private static final String SQL_INSERER_VENTE =
-            "INSERT INTO vente (produit_id, quantite, prix_unitaire) VALUES (?, ?, ?)";
+    // le prix unitaire est recopié depuis produit au moment de la vente
+    private static final String SQL_ENREGISTRER =
+            "INSERT INTO vente (produit_id, quantite, prix_unitaire) "
+          + "SELECT id, ?, prix FROM produit WHERE id = ?";
+    private static final String SQL_COMPTER =
+            "SELECT COUNT(*) FROM vente WHERE produit_id = ?";
+
+    @Resource(name = "jdbc/boutique")
+    private DataSource dataSource;
 
     @Override
-    public void vendre(long produitId, int quantite) {
-        try (Connection cn = FabriqueConnexion.getConnexion()) {
-            cn.setAutoCommit(false);                       // début de la transaction
-            try {
-                String nom;
-                BigDecimal prix;
-                int stock;
-
-                // 1. lire le produit (prix actuel et stock)
-                try (PreparedStatement ps = cn.prepareStatement(SQL_LIRE_PRODUIT)) {
-                    ps.setLong(1, produitId);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) {
-                            throw new DonneesException("Le produit " + produitId + " n'existe pas");
-                        }
-                        nom = rs.getString("nom");
-                        prix = rs.getBigDecimal("prix");
-                        stock = rs.getInt("stock");
-                    }
-                }
-                if (stock < quantite) {
-                    throw new StockInsuffisantException(nom, stock, quantite);
-                }
-
-                // 2. diminuer le stock
-                try (PreparedStatement ps = cn.prepareStatement(SQL_DIMINUER_STOCK)) {
-                    ps.setInt(1, quantite);
-                    ps.setLong(2, produitId);
-                    ps.executeUpdate();
-                }
-
-                // 3. enregistrer la vente avec le prix du moment
-                try (PreparedStatement ps = cn.prepareStatement(SQL_INSERER_VENTE)) {
-                    ps.setLong(1, produitId);
-                    ps.setInt(2, quantite);
-                    ps.setBigDecimal(3, prix);
-                    ps.executeUpdate();
-                }
-
-                cn.commit();                               // tout a réussi : on valide
-            } catch (SQLException | RuntimeException e) {
-                cn.rollback();                             // une erreur : on annule TOUT
-                throw e;
+    public void enregistrer(long produitId, int quantite) {
+        try (Connection cn = dataSource.getConnection();
+             PreparedStatement ps = cn.prepareStatement(SQL_ENREGISTRER)) {
+            ps.setInt(1, quantite);
+            ps.setLong(2, produitId);
+            if (ps.executeUpdate() != 1) {
+                throw new DonneesException("Le produit " + produitId + " n'existe pas");
             }
         } catch (SQLException e) {
             throw new DonneesException("La vente n'a pas pu être enregistrée", e);
+        }
+    }
+
+    @Override
+    public long compterPourProduit(long produitId) {
+        try (Connection cn = dataSource.getConnection();
+             PreparedStatement ps = cn.prepareStatement(SQL_COMPTER)) {
+            ps.setLong(1, produitId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        } catch (SQLException e) {
+            throw new DonneesException("Impossible de compter les ventes", e);
         }
     }
 }

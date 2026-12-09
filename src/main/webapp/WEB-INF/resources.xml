@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TP 5 : DataSource gérée par TomEE (JTA) -->
+<resources>
+  <Resource id="jdbc/boutique" type="javax.sql.DataSource">
+    JdbcDriver = com.mysql.cj.jdbc.Driver
+    JdbcUrl = jdbc:mysql://localhost:3306/boutique?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC&amp;characterEncoding=UTF-8
+    UserName = boutique
+    Password = boutique
+    JtaManaged = true
+  </Resource>
+</resources>

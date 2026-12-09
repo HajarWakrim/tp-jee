@@ -1,5 +1,7 @@
 package ma.eniad.app.dao;
 
+import jakarta.annotation.Resource;
+import jakarta.enterprise.context.ApplicationScoped;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,10 +11,15 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javax.sql.DataSource;
 import ma.app.model.Produit;
 
-/** Accès aux produits dans MySQL avec JDBC. */
+/** Accès aux produits dans MySQL avec JDBC. TP 5 : bean CDI, la DataSource vient du serveur (JTA). */
+@ApplicationScoped
 public class ProduitDaoJdbc implements ProduitDao {
+
+    @Resource(name = "jdbc/boutique")
+    private DataSource dataSource;
 
     private static final String COLONNES = "id, nom, description, prix, stock";
 
@@ -26,6 +33,8 @@ public class ProduitDaoJdbc implements ProduitDao {
             "UPDATE produit SET nom = ?, description = ?, prix = ?, stock = ? WHERE id = ?";
     private static final String SQL_DELETE =
             "DELETE FROM produit WHERE id = ?";
+    private static final String SQL_DIMINUER_STOCK =
+            "UPDATE produit SET stock = stock - ? WHERE id = ? AND stock >= ?";
 
     @Override
     public List<Produit> trouverTous() {
@@ -38,7 +47,7 @@ public class ProduitDaoJdbc implements ProduitDao {
         String sql = SQL_RECHERCHE + clauseTri(tri);
         String motif = "%" + (motCle == null ? "" : motCle.trim()) + "%";
 
-        try (Connection cn = FabriqueConnexion.getConnexion();
+        try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(sql)) {
             ps.setString(1, motif);
             try (ResultSet rs = ps.executeQuery()) {
@@ -68,7 +77,7 @@ public class ProduitDaoJdbc implements ProduitDao {
 
     @Override
     public Optional<Produit> trouverParId(long id) {
-        try (Connection cn = FabriqueConnexion.getConnexion();
+        try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(SQL_PAR_ID)) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -81,7 +90,7 @@ public class ProduitDaoJdbc implements ProduitDao {
 
     @Override
     public Produit creer(Produit produit) {
-        try (Connection cn = FabriqueConnexion.getConnexion();
+        try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
             remplir(ps, produit);
             ps.executeUpdate();
@@ -98,7 +107,7 @@ public class ProduitDaoJdbc implements ProduitDao {
 
     @Override
     public void modifier(Produit produit) {
-        try (Connection cn = FabriqueConnexion.getConnexion();
+        try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(SQL_UPDATE)) {
             remplir(ps, produit);
             ps.setLong(5, produit.getId());
@@ -112,12 +121,26 @@ public class ProduitDaoJdbc implements ProduitDao {
 
     @Override
     public void supprimer(long id) {
-        try (Connection cn = FabriqueConnexion.getConnexion();
+        try (Connection cn = dataSource.getConnection();
              PreparedStatement ps = cn.prepareStatement(SQL_DELETE)) {
             ps.setLong(1, id);
             ps.executeUpdate();
         } catch (SQLException e) {
             throw traduire("Impossible de supprimer le produit", e);
+        }
+    }
+
+    /** TP 5 : la condition "stock >= ?" empêche le stock de devenir négatif. */
+    @Override
+    public boolean diminuerStock(long id, int quantite) {
+        try (Connection cn = dataSource.getConnection();
+             PreparedStatement ps = cn.prepareStatement(SQL_DIMINUER_STOCK)) {
+            ps.setInt(1, quantite);
+            ps.setLong(2, id);
+            ps.setInt(3, quantite);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw traduire("Impossible de modifier le stock", e);
         }
     }
 

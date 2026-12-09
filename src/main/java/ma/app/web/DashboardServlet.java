@@ -1,13 +1,17 @@
 package ma.app.web;
 
+import jakarta.ejb.EJB;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import ma.eniad.app.dao.ProduitDao;
+import ma.eniad.app.service.CatalogueService;
 
 @WebServlet("/dashboard")
 public class DashboardServlet extends HttpServlet {
+
+    @EJB
+    private CatalogueService catalogue;   // TP 5
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -20,8 +24,7 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("user", user);
 
         // (en plus) nombre de produits pour le tableau de bord
-        ProduitDao dao = (ProduitDao) getServletContext().getAttribute("produitDao");
-        req.setAttribute("nbProduits", dao.trouverTous().size());
+        req.setAttribute("nbProduits", catalogue.lister(null, null).size());
 
         // 3. forward vers la vue
         req.getRequestDispatcher("/WEB-INF/views/dashboard.jsp").forward(req, resp);

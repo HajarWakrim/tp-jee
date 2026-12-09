@@ -1,5 +1,6 @@
 package ma.app.web;
 
+import jakarta.ejb.EJB;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
@@ -9,8 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import ma.app.model.Produit;
-import ma.eniad.app.dao.ContrainteException;
-import ma.eniad.app.dao.ProduitDao;
+import ma.eniad.app.service.CatalogueService;
+import ma.eniad.app.service.RegleMetierException;
 
 @WebServlet("/produits")
 public class ProduitServlet extends HttpServlet {
@@ -18,12 +19,9 @@ public class ProduitServlet extends HttpServlet {
     private static final String VUE_LISTE = "/WEB-INF/views/produits/list.jsp";
     private static final String VUE_FORM = "/WEB-INF/views/produits/form.jsp";
 
-    private ProduitDao dao;   // TP 4 : on dépend de l'INTERFACE, plus d'une classe concrète
-
-    @Override
-    public void init() {
-        dao = (ProduitDao) getServletContext().getAttribute("produitDao");
-    }
+    // TP 5 : la servlet n'utilise plus que le service métier, injecté par le conteneur
+    @EJB
+    private CatalogueService catalogue;
 
     // ======================= GET =======================
     @Override
@@ -47,7 +45,7 @@ public class ProduitServlet extends HttpServlet {
 
         } else {
             // Liste avec recherche (q) et tri (tri) facultatifs
-            req.setAttribute("produits", dao.rechercher(req.getParameter("q"), req.getParameter("tri")));
+            req.setAttribute("produits", catalogue.lister(req.getParameter("q"), req.getParameter("tri")));
             req.getRequestDispatcher(VUE_LISTE).forward(req, resp);
         }
     }
@@ -64,12 +62,11 @@ public class ProduitServlet extends HttpServlet {
             Optional<Produit> p = chercher(req.getParameter("id"));
             if (p.isPresent()) {
                 try {
-                    dao.supprimer(p.get().getId());
+                    catalogue.supprimer(p.get().getId());
                     session.setAttribute("flash", "Produit « " + p.get().getNom() + " » supprimé.");
-                } catch (ContrainteException e) {
-                    // clé étrangère : le produit apparaît dans la table vente
-                    session.setAttribute("flashErreur", "Impossible de supprimer « " + p.get().getNom()
-                            + " » : ce produit a déjà été vendu.");
+                } catch (RegleMetierException e) {
+                    // refus métier : le produit a déjà été vendu
+                    session.setAttribute("flashErreur", e.getMessage());
                 }
             }
             resp.sendRedirect(req.getContextPath() + "/produits");   // PRG
@@ -142,11 +139,11 @@ public class ProduitServlet extends HttpServlet {
         }
 
         // ---- Enregistrement : création ou modification ----
-        if (id == null) {
-            dao.creer(produit);   // l'id généré par MySQL est placé dans produit
+        boolean creation = (id == null);
+        catalogue.enregistrer(produit);   // création si id null, modification sinon
+        if (creation) {
             session.setAttribute("flash", "Produit « " + produit.getNom() + " » ajouté (id " + produit.getId() + ").");
         } else {
-            dao.modifier(produit);
             session.setAttribute("flash", "Produit « " + produit.getNom() + " » modifié.");
         }
         resp.sendRedirect(req.getContextPath() + "/produits");
@@ -155,7 +152,7 @@ public class ProduitServlet extends HttpServlet {
     // ======================= Utilitaires =======================
     private Optional<Produit> chercher(String idTexte) {
         try {
-            return idTexte == null ? Optional.empty() : dao.trouverParId(Long.parseLong(idTexte.trim()));
+            return idTexte == null ? Optional.empty() : catalogue.trouver(Long.parseLong(idTexte.trim()));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
